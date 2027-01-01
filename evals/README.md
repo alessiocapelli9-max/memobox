@@ -48,6 +48,21 @@ history, and file-discovery tool calls made before the first correct evidence.
 character estimate otherwise. A reused id must also appear in opened ids. Groups
 A and B cannot record MemoBox ids, maintenance, or stale-memory misuse.
 
+### Recorder output modes and duplicate-run handling
+
+- **Default output (exit `0`):** prints one line naming the recorded run id and
+  destination path, for example
+  `recorded synthetic-run-1 -> work/dogfood-results.jsonl`.
+- **`--json` output (exit `0`):** prints the normalized recorded JSON object
+  on stdout instead of the text line.
+- **Validation or duplicate `run_id` error (exit `2`):** writes nothing to
+  stdout, prints a diagnostic on stderr (for example
+  `error: duplicate run_id: synthetic-run-1`), and leaves the existing results
+  file unchanged. Duplicate submissions are not appended again.
+
+Callers parsing `--json` output should check the exit status (`0`) before
+decoding stdout.
+
 ### Legacy v0.1 rows and memory-use rates
 
 Historical v0.1 result rows contain only `used_memory_ids`. They did not
