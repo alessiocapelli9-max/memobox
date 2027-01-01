@@ -86,14 +86,31 @@ python3 evals/summarize.py evals/example-results.jsonl
 python3 evals/summarize.py work/dogfood-results.jsonl --json
 ```
 
-The first dogfood milestone passes when C, compared with the strongest A/B
-baseline:
+The first dogfood milestone passes when C, compared against the best A/B
+baseline selected independently for each metric (minimum median evidence time,
+minimum median investigation commands, and maximum mean correctness):
 
 - reduces median time to first correct evidence by at least 25%;
 - reduces median investigation commands by at least 30%;
 - does not reduce mean correctness;
 - has zero stale-memory misuse; and
-- spends less than 20% of saved evidence time maintaining MemoBox.
+- spends less than 20% of saved evidence time (against the fastest A/B baseline)
+  maintaining MemoBox.
+
+Because baselines are chosen per metric, a single group does not need to win all
+three. For an illustrative (not real) evaluation:
+
+| Group | Median evidence time | Median commands | Mean correctness |
+| --- | --- | --- | --- |
+| A | 100 s | 14 | 0.80 |
+| B | 120 s | 10 | 0.90 |
+| C | 75 s | 7 | 0.90 |
+
+Here C is compared against A's 100 s (25% faster), B's 10 commands (30% fewer),
+and B's 0.90 correctness (no regression). With 4 s of maintenance time, the
+maintenance ratio is `4 / (100 - 75) = 16%` (under 20%). Changing C from 7 to 8
+commands gives only a 20% command reduction against B's 10 commands, so the
+command check fails.
 
 When C saves no evidence time or takes longer, the maintenance percentage is
 undefined. The text report shows `N/A` and the JSON field
