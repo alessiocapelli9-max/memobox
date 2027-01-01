@@ -249,6 +249,47 @@ def test_append_run_rejects_existing_file_with_mixed_context_units(
     assert results.read_bytes() == raw
 
 
+@pytest.mark.parametrize(
+    "existing_tasks",
+    [
+        ["removed-task"],
+        ["kept-task", "removed-task"],
+        ["removed-task", "kept-task"],
+    ],
+)
+def test_append_run_rejects_existing_unknown_task_ids(
+    tmp_path: Path,
+    existing_tasks: list[str],
+) -> None:
+    tasks = tmp_path / "tasks.json"
+    tasks.write_text('[{"id":"kept-task"}]', encoding="utf-8")
+    results = tmp_path / "results.jsonl"
+    base = {
+        "group": "C",
+        "correctness": 1.0,
+        "evidence_seconds": 1.0,
+        "investigation_commands": 1,
+        "context_units": 100,
+        "context_unit": "tokens",
+        "stale_memory_misuses": 0,
+        "maintenance_seconds": 0.0,
+        "opened_memory_ids": [],
+        "reused_memory_ids": [],
+    }
+    initial_rows = [
+        base | {"run_id": f"existing-{idx}", "task_id": task_id}
+        for idx, task_id in enumerate(existing_tasks, 1)
+    ]
+    raw = "".join(json.dumps(row, sort_keys=True) + "\n" for row in initial_rows).encode("utf-8")
+    results.write_bytes(raw)
+
+    incoming = base | {"run_id": "new-kept-run", "task_id": "kept-task"}
+    with pytest.raises(ValueError, match="unknown task ids: removed-task"):
+        append_run(results, tasks, incoming)
+
+    assert results.read_bytes() == raw
+
+
 def test_concurrent_recorders_append_duplicate_run_only_once(tmp_path: Path) -> None:
     tasks = tmp_path / "tasks.json"
     tasks.write_text('[{"id":"real-task"}]', encoding="utf-8")

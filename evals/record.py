@@ -65,6 +65,12 @@ def append_run(results: Path, tasks: Path, run: dict[str, Any]) -> dict[str, Any
         existing_run_ids = {item["run_id"] for item in existing}
         if normalized["run_id"] in existing_run_ids:
             raise ValueError(f"duplicate run_id: {normalized['run_id']}")
+        unknown_existing_tasks = sorted({item["task_id"] for item in existing} - task_ids)
+        if unknown_existing_tasks:
+            raise ValueError(
+                "existing results contain unknown task ids: "
+                + ", ".join(unknown_existing_tasks)
+            )
         existing_units = {item["context_unit"] for item in existing}
         if len(existing_units) > 1:
             raise ValueError(
