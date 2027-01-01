@@ -299,7 +299,13 @@ def render_text(report: dict[str, Any]) -> str:
         )
     comparison = report["comparison"]
     ratio = comparison["maintenance_pct_of_saved_time"]
-    maintenance = "N/A" if ratio is None else f"{ratio:.1f}%"
+    if ratio is None:
+        maintenance = "N/A"
+    else:
+        maintenance = f"{ratio:.1f}%"
+        if maintenance == "20.0%":
+            relation = "<20%" if ratio < 20 else ">=20%"
+            maintenance = f"{ratio:.2f}% ({relation})"
     command_reduction = comparison["investigation_command_reduction_pct"]
     command_direction = "more" if command_reduction < 0 else "fewer"
     lines.append(

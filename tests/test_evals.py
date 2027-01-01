@@ -90,6 +90,44 @@ def test_maintenance_percentage_in_cli_reports(
     assert f"maintenance={expected_text} of saved time" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    ("maintenance_seconds", "expected_ratio", "expected_text", "passes", "exit_code"),
+    [
+        (499, 19.96, "19.96% (<20%)", True, 0),
+        (500, 20.0, "20.00% (>=20%)", False, 1),
+        (501, 20.04, "20.04% (>=20%)", False, 1),
+    ],
+)
+def test_maintenance_cutoff_is_unambiguous_in_text_summary(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    maintenance_seconds: int,
+    expected_ratio: float,
+    expected_text: str,
+    passes: bool,
+    exit_code: int,
+) -> None:
+    runs = load_runs(ROOT / "evals" / "example-results.jsonl")
+    for run in runs:
+        run["evidence_seconds"] = {"A": 5000, "B": 5100, "C": 2500}[run["group"]]
+        if run["group"] == "C":
+            run["maintenance_seconds"] = maintenance_seconds
+    results = tmp_path / "results.jsonl"
+    results.write_text("".join(json.dumps(run) + "\n" for run in runs), encoding="utf-8")
+
+    assert main([str(results), "--json"]) == exit_code
+    report = json.loads(capsys.readouterr().out, parse_constant=pytest.fail)
+    assert report["comparison"]["maintenance_pct_of_saved_time"] == pytest.approx(expected_ratio)
+    assert report["checks"]["maintenance_below_20pct_of_saved_time"] is passes
+    assert report["passes"] is passes
+
+    assert main([str(results)]) == exit_code
+    output = capsys.readouterr().out
+    assert f"maintenance={expected_text} of saved time" in output
+    status = "PASS" if passes else "FAIL"
+    assert f"{status} maintenance_below_20pct_of_saved_time" in output.splitlines()
+
+
 def test_example_results_follow_current_run_schema_required_fields() -> None:
     schema = json.loads((ROOT / "evals" / "run.schema.json").read_text(encoding="utf-8"))
     required = set(schema["required"])
