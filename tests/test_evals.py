@@ -1353,3 +1353,41 @@ def test_validate_run_rejects_non_exact_group_labels(group: object) -> None:
     row["group"] = group
     with pytest.raises(ValueError, match="group must be A, B, or C"):
         validate_run(row)
+
+
+@pytest.mark.parametrize("existing_unit", ["tokens", "characters"])
+@pytest.mark.parametrize("incoming_unit", ["tokens", "characters"])
+def test_append_run_uniform_existing_context_unit_contract(
+    tmp_path: Path,
+    existing_unit: str,
+    incoming_unit: str,
+) -> None:
+    tasks = tmp_path / "tasks.json"
+    tasks.write_text('[{"id":"real-task"}]', encoding="utf-8")
+    results = tmp_path / "results.jsonl"
+    base = {
+        "task_id": "real-task",
+        "group": "C",
+        "correctness": 1.0,
+        "evidence_seconds": 1.0,
+        "investigation_commands": 1,
+        "context_units": 100,
+        "stale_memory_misuses": 0,
+        "maintenance_seconds": 0.0,
+        "opened_memory_ids": [],
+        "reused_memory_ids": [],
+    }
+    initial = base | {"run_id": "existing-1", "context_unit": existing_unit}
+    raw = (json.dumps(initial, sort_keys=True) + "\n").encode("utf-8")
+    results.write_bytes(raw)
+
+    incoming = base | {"run_id": "incoming-1", "context_unit": incoming_unit}
+    if incoming_unit != existing_unit:
+        with pytest.raises(ValueError, match="context_unit must match existing runs"):
+            append_run(results, tasks, incoming)
+        assert results.read_bytes() == raw
+    else:
+        append_run(results, tasks, incoming)
+        rows = load_runs(results)
+        assert [row["run_id"] for row in rows] == ["existing-1", "incoming-1"]
+        assert {row["context_unit"] for row in rows} == {existing_unit}
