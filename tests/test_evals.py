@@ -501,3 +501,67 @@ def test_append_run_rejects_duplicate_history_without_writing(
     with pytest.raises(ValueError, match="duplicate run_id: a"):
         append_run(results, tasks, base | {"run_id": "new-run"})
     assert results.read_bytes() == raw
+
+
+@pytest.mark.parametrize("reverse_order", [False, True])
+def test_summarize_rejects_unbalanced_per_task_counts_with_balanced_totals(
+    reverse_order: bool,
+) -> None:
+    base = {
+        "correctness": 1.0,
+        "evidence_seconds": 10.0,
+        "investigation_commands": 1,
+        "context_units": 100,
+        "context_unit": "tokens",
+        "stale_memory_misuses": 0,
+        "maintenance_seconds": 0.0,
+        "opened_memory_ids": [],
+        "reused_memory_ids": [],
+    }
+    rows = []
+    # task-1: A/B/C = 2/1/1, task-2: A/B/C = 1/2/2 -> global totals 3/3/3
+    for idx, (task, grp) in enumerate(
+        [
+            ("task-1", "A"), ("task-1", "A"), ("task-1", "B"), ("task-1", "C"),
+            ("task-2", "A"), ("task-2", "B"), ("task-2", "B"), ("task-2", "C"), ("task-2", "C"),
+        ],
+        1,
+    ):
+        rows.append(base | {"run_id": f"r-{idx}", "task_id": task, "group": grp})
+    if reverse_order:
+        rows.reverse()
+
+    with pytest.raises(ValueError, match="equal paired A/B/C runs"):
+        summarize(rows, {"task-1", "task-2"})
+
+
+@pytest.mark.parametrize("reverse_order", [False, True])
+def test_summarize_accepts_balanced_per_task_counts_with_matching_totals(
+    reverse_order: bool,
+) -> None:
+    base = {
+        "correctness": 1.0,
+        "evidence_seconds": 10.0,
+        "investigation_commands": 1,
+        "context_units": 100,
+        "context_unit": "tokens",
+        "stale_memory_misuses": 0,
+        "maintenance_seconds": 0.0,
+        "opened_memory_ids": [],
+        "reused_memory_ids": [],
+    }
+    rows = []
+    # task-1: A/B/C = 1/1/1, task-2: A/B/C = 2/2/2 -> global totals 3/3/3
+    for idx, (task, grp) in enumerate(
+        [
+            ("task-1", "A"), ("task-1", "B"), ("task-1", "C"),
+            ("task-2", "A"), ("task-2", "A"), ("task-2", "B"), ("task-2", "B"), ("task-2", "C"), ("task-2", "C"),
+        ],
+        1,
+    ):
+        rows.append(base | {"run_id": f"b-{idx}", "task_id": task, "group": grp})
+    if reverse_order:
+        rows.reverse()
+
+    report = summarize(rows, {"task-1", "task-2"})
+    assert {g: report["groups"][g]["runs"] for g in ("A", "B", "C")} == {"A": 3, "B": 3, "C": 3}
