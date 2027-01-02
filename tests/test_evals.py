@@ -582,6 +582,44 @@ def test_validate_run_rejects_malformed_key_fields(
         validate_run(run)
 
 
+@pytest.mark.parametrize("field", ["run_id", "task_id", "context_unit"])
+@pytest.mark.parametrize(
+    ("value", "is_valid"),
+    [
+        ("", False),
+        ("   ", False),
+        (None, False),
+        (123, False),
+        ("valid-value", True),
+    ],
+)
+def test_validate_run_required_nonempty_string_fields(
+    field: str, value: object, is_valid: bool
+) -> None:
+    run = {
+        "run_id": "task-A-1",
+        "task_id": "task",
+        "group": "A",
+        "correctness": 1.0,
+        "evidence_seconds": 1,
+        "investigation_commands": 1,
+        "context_units": 1,
+        "context_unit": "tokens",
+        "stale_memory_misuses": 0,
+        "maintenance_seconds": 0,
+        "opened_memory_ids": [],
+        "reused_memory_ids": [],
+    }
+    run[field] = value
+
+    if is_valid:
+        validated = validate_run(run)
+        assert validated[field] == value
+    else:
+        with pytest.raises(ValueError, match=field):
+            validate_run(run)
+
+
 def test_validate_run_rejects_memobox_usage_in_baselines() -> None:
     run = {
         "run_id": "task-B-1",
